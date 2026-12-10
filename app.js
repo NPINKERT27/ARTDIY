@@ -65,6 +65,7 @@ function cardNode(card) {
   const imageOnly = Boolean(card.ceramic && card.image);
   const button = element('button', imageOnly ? 'card image-only' : 'card');
   button.type = 'button';
+  button.id = 'gallery-card-' + reviewStorage.cardKey(card);
   if (imageOnly) button.setAttribute('aria-label', 'פתיחת תמונת קרמיקה');
   const art = element('span', 'art');
   art.setAttribute('aria-hidden','true');
@@ -81,15 +82,29 @@ function cardNode(card) {
     if (card.urls.length && selectedTab.id !== 'with-link') meta.append(element('small', '', 'כולל קישור'));
     button.append(meta);
   }
-  button.addEventListener('click', () => openCard(card));
+  button.addEventListener('click', () => openCard(card, button));
   return button;
 }
-function openCard(card) {
+function openCard(card, button) {
   const title = element('h2','',card.title);
   title.id = 'detail-title';
   detail.replaceChildren(title);
   const edit = element('a', 'edit-card-link', 'עריכת כותרת, תמונה או הסרה');
-  const editQuery = new URLSearchParams({ card: reviewStorage.cardKey(card) });
+  const cardKey = reviewStorage.cardKey(card);
+  const position = {
+    cardKey,
+    tab: selectedTab.id,
+    query: search.value,
+    scrollY: window.scrollY,
+    anchors: [button, button.nextElementSibling, button.previousElementSibling]
+      .filter(node => node?.id)
+      .map(node => ({ id: node.id, top: node.getBoundingClientRect().top }))
+  };
+  const editQuery = new URLSearchParams({ card: cardKey, 'return-to-gallery': '1' });
+  edit.addEventListener('click', () => {
+    try { sessionStorage.setItem('artdiy-edit-position', JSON.stringify(position)); }
+    catch { /* Editing is still available without scroll restoration. */ }
+  });
   edit.href = 'review.html?' + editQuery;
   detail.append(edit);
   if (card.date) detail.append(element('p', 'date', card.date));
@@ -193,6 +208,20 @@ updateBackToTop();
 dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
 const galleryUrl = new URL(location.href);
 const cardAction = galleryUrl.searchParams.get('card-action');
+const returnCard = galleryUrl.searchParams.get('return-card');
+let savedPosition;
+if (returnCard) {
+  try {
+    const position = JSON.parse(sessionStorage.getItem('artdiy-edit-position'));
+    if (position?.cardKey === returnCard) {
+      savedPosition = position;
+      sessionStorage.removeItem('artdiy-edit-position');
+      history.scrollRestoration = 'manual';
+      search.value = position.query;
+    }
+  } catch { /* Use the regular gallery entry point if storage is unavailable. */ }
+  galleryUrl.searchParams.delete('return-card');
+}
 if (['removed', 'restored', 'saved', 'added'].includes(cardAction)) {
   const feedback = document.querySelector('#gallery-feedback');
   feedback.hidden = false;
@@ -201,11 +230,24 @@ if (['removed', 'restored', 'saved', 'added'].includes(cardAction)) {
     : cardAction === 'restored' ? 'הכרטיס חזר לגלריה.'
     : cardAction === 'added' ? 'הרעיון החדש נוסף לגלריה.' : 'השינויים בכרטיס נשמרו.';
   galleryUrl.searchParams.delete('card-action');
-  history.replaceState(history.state, '', galleryUrl);
 }
-const requestedTab = tabs.find(tab => tab.id === galleryUrl.searchParams.get('view'));
+if (cardAction || returnCard) history.replaceState(history.state, '', galleryUrl);
+const requestedView = savedPosition?.tab || galleryUrl.searchParams.get('view');
+const requestedTab = tabs.find(tab => tab.id === requestedView);
 if (requestedTab && requestedTab !== selectedTab) {
   selectTab(requestedTab);
 } else {
   render();
+}
+
+if (savedPosition) {
+  requestAnimationFrame(() => {
+    const anchor = savedPosition.anchors.find(item => document.getElementById(item.id));
+    const scrollTop = anchor
+      ? window.scrollY + document.getElementById(anchor.id).getBoundingClientRect().top - anchor.top
+      : savedPosition.scrollY;
+    window.scrollTo({ top: scrollTop, behavior: 'instant' });
+    updateBackToTop();
+    history.scrollRestoration = 'auto';
+  });
 }

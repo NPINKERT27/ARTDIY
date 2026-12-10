@@ -238,7 +238,10 @@ function returnToGallery(action) {
     const originalTab = current.recipe ? 'recipes' : current.ceramic ? 'ceramics' : current.urls.length ? 'with-link' : 'without-link';
     destination.searchParams.set('view', originalTab);
   }
-  destination.searchParams.set('card-action', action);
+  if (action) destination.searchParams.set('card-action', action);
+  if (requestedKey && editorQuery.has('return-to-gallery')) {
+    destination.searchParams.set('return-card', requestedKey);
+  }
   location.replace(destination.href);
 }
 
@@ -282,4 +285,12 @@ if (addingCard) {
   location.replace('./');
 } else {
   selectCard(singleCard);
+}
+
+if (requestedKey && editorQuery.has('return-to-gallery')) {
+  document.querySelector('.archive').addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    returnToGallery();
+  });
 }
