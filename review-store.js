@@ -21,6 +21,7 @@ const reviewStorage = {
   },
   write(edits) { localStorage.setItem(this.key, JSON.stringify(edits)); },
   cardKey(card) {
+    if (card.editKey) return card.editKey;
     if (card.recipe) return 'recipes:' + card.i;
     if (card.ceramic) return 'ceramics:' + card.i;
     return String(card.i);
