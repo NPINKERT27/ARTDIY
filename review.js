@@ -3,7 +3,6 @@
 const byId = id => document.getElementById(id);
 const form = byId('form');
 const titleInput = byId('title');
-const urlInput = byId('url');
 const fileInput = byId('file');
 const preview = byId('preview');
 const status = byId('status');
@@ -66,7 +65,6 @@ function selectCard(card) {
   const updated = reviewStorage.apply(card, edits);
   const needs = cardIssues(updated);
   titleInput.value = updated.title || '';
-  urlInput.value = webUrl(edits[cardKey(card)]?.preview) || '';
   byId('current-title').textContent = updated.title || 'ללא כותרת';
   const flags = [needs.title && 'כותרת כללית', needs.image && 'ללא תמונה'].filter(Boolean);
   byId('flags').textContent = ['כרטיס ' + card.i, ...flags].join(' · ');
@@ -87,16 +85,6 @@ function selectCard(card) {
   byId('hide-card').textContent = hidden ? 'החזרה לגלריה' : 'הסרה מהגלריה';
 }
 
-urlInput.oninput = () => {
-  uploadVersion++;
-  uploadPending = false;
-  saveAfterUpload = false;
-  uploadFailed = false;
-  fileInput.value = '';
-  uploaded = '';
-  showImage(webUrl(urlInput.value.trim()) || mediaSource(reviewStorage.apply(current, edits)));
-};
-
 fileInput.onchange = async () => {
   const file = fileInput.files[0];
   if (!file) return;
@@ -104,7 +92,6 @@ fileInput.onchange = async () => {
   uploaded = '';
   uploadFailed = false;
   uploadPending = true;
-  urlInput.value = '';
   status.textContent = 'מכינים את התמונה לשמירה…';
   const objectUrl = URL.createObjectURL(file);
   try {
@@ -128,7 +115,7 @@ fileInput.onchange = async () => {
     if (version === uploadVersion) {
       uploaded = '';
       uploadFailed = true;
-      status.textContent = 'לא ניתן לפתוח את התמונה. בחרי קובץ תמונה אחר או הדביקי קישור לתמונה.';
+      status.textContent = 'לא ניתן לפתוח את התמונה. בחרי קובץ תמונה אחר מהמכשיר.';
     }
   } finally {
     URL.revokeObjectURL(objectUrl);
@@ -158,32 +145,29 @@ form.onsubmit = event => {
 
 function saveCard() {
   if (uploadFailed) {
-    status.textContent = 'התמונה שבחרת לא נפתחה. בחרי קובץ תמונה אחר או הדביקי קישור.';
+    status.textContent = 'התמונה שבחרת לא נפתחה. בחרי קובץ תמונה אחר מהמכשיר.';
     return;
   }
   const title = titleInput.value.trim();
-  const url = urlInput.value.trim();
-  const validatedUrl = webUrl(url);
-  if (!title || (url && !validatedUrl)) {
-    status.textContent = 'יש למלא כותרת וכתובת תמונה תקינה אם מצרפים קישור.';
+  if (!title) {
+    status.textContent = 'יש למלא כותרת.';
     return;
   }
   if (addingCard) {
-    saveNewCard(title, uploaded || validatedUrl);
+    saveNewCard(title, uploaded);
     return;
   }
   const previous = edits[cardKey(current)] || {};
   const edit = { ...previous };
   if (title !== current.title) edit.title = title;
   else delete edit.title;
-  if (uploaded || validatedUrl) edit.preview = uploaded || validatedUrl;
-  else if (webUrl(edit.preview)) delete edit.preview;
+  if (uploaded) edit.preview = uploaded;
   const updated = { ...edits };
   if (Object.keys(edit).length) updated[cardKey(current)] = edit;
   else delete updated[cardKey(current)];
   try { reviewStorage.write(updated); }
   catch {
-    status.textContent = 'לא ניתן לשמור בדפדפן. נסו תמונה קטנה יותר או כתובת תמונה.';
+    status.textContent = 'לא ניתן לשמור בדפדפן. נסו תמונה קטנה יותר.';
     return;
   }
   edits = updated;
@@ -209,7 +193,7 @@ function saveNewCard(title, image) {
       ...(image ? { preview: image } : {})
     });
   } catch {
-    status.textContent = 'לא ניתן לשמור בדפדפן. אם בחרת תמונה, נסי תמונה קטנה יותר או כתובת תמונה.';
+    status.textContent = 'לא ניתן לשמור בדפדפן. אם בחרת תמונה, נסי תמונה קטנה יותר.';
     return;
   }
   returnToGallery('added');

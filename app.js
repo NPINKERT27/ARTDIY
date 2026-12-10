@@ -94,7 +94,12 @@ function openCard(card) {
   detail.append(edit);
   if (card.date) detail.append(element('p', 'date', card.date));
   const image = creationImage(card, 'detail-image');
-  if (image) detail.append(image);
+  if (image) {
+    detail.append(image);
+    if (card.illustration && card.image === card.illustration) {
+      detail.append(element('p', 'hint', 'תמונת המחשה'));
+    }
+  }
   for (const source of card.additionalImages || []) {
     const extra = creationImage({ title: card.title, image: source }, 'detail-image');
     if (extra) detail.append(extra);
