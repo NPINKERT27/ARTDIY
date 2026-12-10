@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="ארכיון היצירה של ARTDIY">
+<title>ARTDIY · ספריית יצירה</title>
+<link rel="stylesheet" href="style.css?v=flower-aligned">
+<script defer src="data.js"></script>
+<script defer src="ceramics.js"></script>
+<script defer src="recipes.js?v=import-1"></script>
+<script defer src="review-store.js?v=recipes"></script>
+<script defer src="app.js?v=recipes-import"></script>
+</head>
+<body>
+<header class="masthead"><div class="shell"><a class="brand" href="./" dir="ltr"><span aria-hidden="true">✿</span><span>ARTDIY</span></a><a class="new-idea" href="review.html?new=1"><span aria-hidden="true">✿</span> רעיון חדש</a></div></header>
+<main class="shell">
+<section class="intro">
+<div><h1 id="page-heading" tabindex="-1">ספריית <em>יצירה</em></h1><p>רעיונות ליצירה לאורך השנים</p></div>
+</section>
+<section class="gallery-navigation" aria-label="חיפוש וניווט בגלריה">
+<div class="toolbar">
+<div class="gallery-tabs" role="tablist" aria-label="סוג כרטיס">
+<button type="button" role="tab" id="with-link" aria-selected="true" aria-controls="gallery-panel">עם קישור</button>
+<button type="button" role="tab" id="without-link" aria-selected="false" aria-controls="gallery-panel" tabindex="-1">ללא קישור</button>
+<button type="button" role="tab" id="ceramics" aria-selected="false" aria-controls="gallery-panel" tabindex="-1">קרמיקה</button>
+<button type="button" role="tab" id="recipes" aria-selected="false" aria-controls="gallery-panel" tabindex="-1">מתכונים</button>
+</div>
+<label class="search"><span aria-hidden="true">⌕</span><input type="search" id="search" aria-label="חיפוש" placeholder="חיפוש רעיון, אתר או תאריך"></label>
+</div>
+</section>
+<section id="gallery-panel" role="tabpanel" aria-labelledby="with-link" tabindex="0">
+<p id="gallery-feedback" role="status" hidden></p>
+<p class="count" id="count" role="status"></p>
+<div id="results" class="grid"></div>
+</section>
+</main>
+<button class="back-to-top" type="button" hidden>חזרה למעלה</button>
+<dialog id="detail" aria-labelledby="detail-title">
+<form method="dialog"><button class="close" aria-label="סגירה">×</button></form>
+<div id="detail-content"></div>
+</dialog>
+</body>
+</html>

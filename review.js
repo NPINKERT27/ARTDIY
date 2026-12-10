@@ -1,0 +1,301 @@
+'use strict';
+
+const byId = id => document.getElementById(id);
+const form = byId('form');
+const titleInput = byId('title');
+const urlInput = byId('url');
+const fileInput = byId('file');
+const preview = byId('preview');
+const status = byId('status');
+const allCards = [...reviewStorage.readAdded(), ...archiveData.cards, ...ceramicsData.cards, ...recipesData.cards].filter(card => !card.unavailable);
+const cardKey = card => reviewStorage.cardKey(card);
+const editorQuery = new URLSearchParams(location.search);
+const requestedKey = editorQuery.get('card');
+const addingCard = editorQuery.get('new') === '1';
+const category = byId('category');
+const ideaLink = byId('idea-link');
+const singleCard = allCards.find(card => cardKey(card) === requestedKey);
+let edits = reviewStorage.read();
+let current;
+let uploaded = '';
+let uploadPending = false;
+let saveAfterUpload = false;
+let uploadFailed = false;
+let uploadVersion = 0;
+let pendingVisibility = false;
+
+function webUrl(value) {
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password
+      ? url.href : '';
+  } catch { return ''; }
+}
+
+function mediaSource(card) {
+  return card.image ? 'media/' + card.image : card.preview || card.videoThumbnail || '';
+}
+
+function showImage(source) {
+  preview.hidden = true;
+  byId('placeholder').hidden = false;
+  if (source) preview.src = source;
+  else preview.removeAttribute('src');
+}
+
+preview.onload = () => {
+  preview.hidden = false;
+  byId('placeholder').hidden = true;
+};
+preview.onerror = () => {
+  preview.hidden = true;
+  byId('placeholder').hidden = false;
+};
+
+function selectCard(card) {
+  current = card;
+  uploadVersion++;
+  uploadPending = false;
+  saveAfterUpload = false;
+  uploadFailed = false;
+  uploaded = '';
+  form.reset();
+  byId('editor').hidden = !card;
+  byId('empty').hidden = !!card;
+  if (!card) return;
+  const updated = reviewStorage.apply(card, edits);
+  const needs = cardIssues(updated);
+  titleInput.value = updated.title || '';
+  urlInput.value = webUrl(edits[cardKey(card)]?.preview) || '';
+  byId('current-title').textContent = updated.title || 'ללא כותרת';
+  const flags = [needs.title && 'כותרת כללית', needs.image && 'ללא תמונה'].filter(Boolean);
+  byId('flags').textContent = ['כרטיס ' + card.i, ...flags].join(' · ');
+  showImage(mediaSource(updated));
+  const links = card.urls.flatMap((value, index) => {
+    const href = webUrl(value);
+    if (!href) return [];
+    const link = document.createElement('a');
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = card.urls.length === 1 ? 'פתיחת המקור' : 'פתיחת מקור ' + (index + 1);
+    return [link];
+  });
+  byId('links').replaceChildren(...links);
+  byId('revert').hidden = !edits[cardKey(card)];
+  const hidden = !!edits[cardKey(card)]?.hidden;
+  byId('hide-card').textContent = hidden ? 'החזרה לגלריה' : 'הסרה מהגלריה';
+}
+
+urlInput.oninput = () => {
+  uploadVersion++;
+  uploadPending = false;
+  saveAfterUpload = false;
+  uploadFailed = false;
+  fileInput.value = '';
+  uploaded = '';
+  showImage(webUrl(urlInput.value.trim()) || mediaSource(reviewStorage.apply(current, edits)));
+};
+
+fileInput.onchange = async () => {
+  const file = fileInput.files[0];
+  if (!file) return;
+  const version = ++uploadVersion;
+  uploaded = '';
+  uploadFailed = false;
+  uploadPending = true;
+  urlInput.value = '';
+  status.textContent = 'מכינים את התמונה לשמירה…';
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const image = await new Promise((resolve, reject) => {
+      const photo = new Image();
+      photo.onload = () => resolve(photo);
+      photo.onerror = reject;
+      photo.src = objectUrl;
+    });
+    if (version !== uploadVersion) return;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 720 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    uploaded = canvas.toDataURL('image/webp', .77);
+    if (!uploaded.startsWith('data:image/')) throw new Error('Image encoding failed');
+    showImage(uploaded);
+    status.textContent = 'התמונה מוכנה לשמירה.';
+  } catch {
+    if (version === uploadVersion) {
+      uploaded = '';
+      uploadFailed = true;
+      status.textContent = 'לא ניתן לפתוח את התמונה. בחרי קובץ תמונה אחר או הדביקי קישור לתמונה.';
+    }
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+    if (version === uploadVersion) {
+      uploadPending = false;
+      if (saveAfterUpload && !uploadFailed) saveCard();
+      saveAfterUpload = false;
+    }
+  }
+};
+
+form.noValidate = true;
+form.onsubmit = event => {
+  event.preventDefault();
+  if (!current) return;
+  if (pendingVisibility) {
+    saveVisibility();
+    return;
+  }
+  if (uploadPending) {
+    saveAfterUpload = true;
+    status.textContent = 'שומרים ברגע שהתמונה מוכנה…';
+    return;
+  }
+  saveCard();
+};
+
+function saveCard() {
+  if (uploadFailed) {
+    status.textContent = 'התמונה שבחרת לא נפתחה. בחרי קובץ תמונה אחר או הדביקי קישור.';
+    return;
+  }
+  const title = titleInput.value.trim();
+  const url = urlInput.value.trim();
+  const validatedUrl = webUrl(url);
+  if (!title || (url && !validatedUrl)) {
+    status.textContent = 'יש למלא כותרת וכתובת תמונה תקינה אם מצרפים קישור.';
+    return;
+  }
+  if (addingCard) {
+    saveNewCard(title, uploaded || validatedUrl);
+    return;
+  }
+  const previous = edits[cardKey(current)] || {};
+  const edit = { ...previous };
+  if (title !== current.title) edit.title = title;
+  else delete edit.title;
+  if (uploaded || validatedUrl) edit.preview = uploaded || validatedUrl;
+  else if (webUrl(edit.preview)) delete edit.preview;
+  const updated = { ...edits };
+  if (Object.keys(edit).length) updated[cardKey(current)] = edit;
+  else delete updated[cardKey(current)];
+  try { reviewStorage.write(updated); }
+  catch {
+    status.textContent = 'לא ניתן לשמור בדפדפן. נסו תמונה קטנה יותר או כתובת תמונה.';
+    return;
+  }
+  edits = updated;
+  returnToGallery('saved');
+}
+
+function saveNewCard(title, image) {
+  const tab = category.value;
+  const rawLink = tab === 'without-link' ? '' : ideaLink.value.trim();
+  const link = webUrl(rawLink);
+  if ((tab === 'with-link' || rawLink) && !link) {
+    status.textContent = 'יש להדביק קישור תקין לרעיון שמתחיל ב־https:// או ב־http://.';
+    ideaLink.focus();
+    return;
+  }
+  try {
+    current = reviewStorage.add({
+      title,
+      ceramic: tab === 'ceramics',
+      recipe: tab === 'recipes',
+      urls: link ? [link] : [],
+      date: new Date().toLocaleDateString('he-IL'),
+      ...(image ? { preview: image } : {})
+    });
+  } catch {
+    status.textContent = 'לא ניתן לשמור בדפדפן. אם בחרת תמונה, נסי תמונה קטנה יותר או כתובת תמונה.';
+    return;
+  }
+  returnToGallery('added');
+}
+
+byId('revert').onclick = () => {
+  const id = current.i;
+  const key = cardKey(current);
+  const updated = { ...edits };
+  delete updated[key];
+  try { reviewStorage.write(updated); }
+  catch {
+    status.textContent = 'לא ניתן לעדכן את האחסון בדפדפן.';
+    return;
+  }
+  edits = updated;
+  status.textContent = 'התיקון לכרטיס ' + id + ' בוטל.';
+  selectCard(current);
+};
+
+function saveVisibility() {
+  const key = cardKey(current);
+  const edit = { ...edits[key] };
+  const wasHidden = !!edit.hidden;
+  if (wasHidden) delete edit.hidden;
+  else edit.hidden = true;
+  const updated = { ...edits };
+  if (Object.keys(edit).length) updated[key] = edit;
+  else delete updated[key];
+  try { reviewStorage.write(updated); }
+  catch {
+    status.textContent = 'לא ניתן לשמור את השינוי בדפדפן.';
+    return;
+  }
+  edits = updated;
+  returnToGallery(wasHidden ? 'restored' : 'removed');
+}
+
+function returnToGallery(action) {
+  const destination = new URL('./', location.href);
+  if (action === 'saved' || action === 'added') {
+    const originalTab = current.recipe ? 'recipes' : current.ceramic ? 'ceramics' : current.urls.length ? 'with-link' : 'without-link';
+    destination.searchParams.set('view', originalTab);
+  }
+  destination.searchParams.set('card-action', action);
+  location.replace(destination.href);
+}
+
+byId('hide-card').onclick = () => {
+  pendingVisibility = !pendingVisibility;
+  const wasHidden = !!edits[cardKey(current)]?.hidden;
+  saveAfterUpload = false;
+  byId('hide-card').textContent = pendingVisibility
+    ? 'ביטול הפעולה'
+    : wasHidden ? 'החזרה לגלריה' : 'הסרה מהגלריה';
+  byId('save-card').textContent = pendingVisibility
+    ? wasHidden ? 'אישור החזרה לגלריה' : 'אישור הסרה מהגלריה'
+    : 'שמירת שינויים';
+  byId('revert').disabled = pendingVisibility;
+  status.textContent = pendingVisibility
+    ? wasHidden ? 'לחצי על אישור כדי להחזיר את הכרטיס.' : 'לחצי על אישור כדי להסיר את הכרטיס. אפשר לבטל לפני האישור.'
+    : 'הפעולה בוטלה.';
+  if (pendingVisibility) byId('save-card').focus();
+};
+
+if (addingCard) {
+  current = { title: '', urls: [] };
+  document.title = 'רעיון חדש · ARTDIY';
+  byId('review-title').textContent = 'רעיון חדש';
+  byId('review-hint').textContent = 'רעיונות חדשים נשמרים בדפדפן הזה.';
+  byId('new-card-fields').hidden = false;
+  byId('editor').hidden = false;
+  byId('flags').hidden = true;
+  byId('current-title').hidden = true;
+  byId('links').hidden = true;
+  byId('hide-card').hidden = true;
+  byId('title-label').textContent = 'כותרת';
+  byId('save-card').textContent = 'הוספה לגלריה';
+  category.onchange = () => {
+    byId('idea-link-field').hidden = category.value === 'without-link';
+    ideaLink.required = category.value === 'with-link';
+  };
+  if (editorQuery.get('category') === 'recipes') category.value = 'recipes';
+  category.onchange();
+} else if (requestedKey === null) {
+  location.replace('./');
+} else {
+  selectCard(singleCard);
+}

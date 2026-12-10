@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>עריכת כרטיס · ARTDIY</title>
+<link rel="stylesheet" href="style.css?v=flower-aligned">
+<link rel="stylesheet" href="review.css">
+<script defer src="data.js"></script>
+<script defer src="ceramics.js"></script>
+<script defer src="recipes.js?v=import-1"></script>
+<script defer src="review-store.js?v=recipes"></script>
+<script defer src="review.js?v=recipes"></script>
+</head>
+<body>
+<header class="masthead"><div class="shell"><a class="brand" href="./" dir="ltr"><span aria-hidden="true">✿</span><span>ARTDIY</span></a><a class="archive" href="./">חזרה לגלריה</a></div></header>
+<main class="shell review">
+<header class="review-heading"><div><h1 id="review-title">עריכת כרטיס</h1><p id="review-hint">התיקונים מופיעים בגלריה ונשמרים בדפדפן הזה.</p></div></header>
+<p id="status" role="status"></p>
+<section id="empty" hidden><h2>הכרטיס לא נמצא</h2></section>
+<div id="editor" class="review-panel" hidden>
+<section aria-label="תמונה" class="review-media">
+<img id="preview" alt="" referrerpolicy="no-referrer" hidden>
+<p id="placeholder">אין תמונה להצגה</p>
+</section>
+<form id="form">
+<p id="flags" class="review-flags"></p>
+<h2 id="current-title"></h2>
+<div id="links" class="source-links"></div>
+<fieldset id="new-card-fields" hidden>
+<label for="category">לשונית</label>
+<select id="category"><option value="with-link">עם קישור</option><option value="without-link">ללא קישור</option><option value="ceramics">קרמיקה</option><option value="recipes">מתכונים</option></select>
+<div id="idea-link-field"><label for="idea-link">קישור לרעיון</label><input id="idea-link" type="url" dir="ltr" placeholder="https://"></div>
+</fieldset>
+<label id="title-label" for="title">כותרת מעודכנת</label><input id="title" type="text" maxlength="160">
+<label for="url">כתובת תמונה</label><input id="url" type="url" dir="ltr" placeholder="https://">
+<label for="file">או בחירת תמונה מהמכשיר</label><input id="file" type="file" accept="image/*">
+<div class="review-actions"><button id="save-card" type="submit" class="primary">שמירת שינויים</button><button id="revert" type="button" hidden>איפוס תיקון</button><button id="hide-card" type="button">הסרה מהגלריה</button></div>
+</form>
+</div>
+</main>
+</body>
+</html>
