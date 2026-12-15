@@ -5,7 +5,6 @@ await Promise.race([updates, new Promise(resolve => setTimeout(resolve, 350))]);
 let canEdit;
 let galleryEdits, addedCards, galleryCards, ceramicsCards, recipeCards;
 const login = document.querySelector('#admin-login');
-login.href = galleryAdmin.loginPage;
 const logout = document.querySelector('#admin-logout');
 logout.addEventListener('click', () => {
   galleryAdmin.signOut();
@@ -15,7 +14,9 @@ const newIdea = document.querySelector('.new-idea');
 
 function updateGalleryState() {
   canEdit = galleryAdmin.authenticated;
-  login.hidden = canEdit;
+  login.hidden = canEdit || galleryAdmin.checkingSession;
+  login.textContent = galleryAdmin.sessionUnavailable ? 'חיבור מחדש לניהול' : 'כניסת מנהלת';
+  login.href = galleryAdmin.sessionUnavailable ? location.href : galleryAdmin.loginPage;
   logout.hidden = !canEdit;
   newIdea.hidden = !canEdit;
   const previousEdits = galleryEdits;

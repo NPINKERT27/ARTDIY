@@ -3,10 +3,12 @@
 await galleryAdmin.connect();
 if (!galleryAdmin.authenticated) {
   const status = document.getElementById('status');
-  status.textContent = 'נדרשת כניסת מנהלת לעריכת הגלריה. ';
+  status.textContent = galleryAdmin.sessionUnavailable
+    ? 'לא הצלחנו לבדוק את החיבור ל־GitHub כרגע. '
+    : 'נדרשת כניסת מנהלת לעריכת הגלריה. ';
   const login = document.createElement('a');
-  login.href = galleryAdmin.loginPage;
-  login.textContent = 'כניסת מנהלת';
+  login.href = galleryAdmin.sessionUnavailable ? location.href : galleryAdmin.loginPage;
+  login.textContent = galleryAdmin.sessionUnavailable ? 'נסי שוב' : 'כניסת מנהלת';
   status.append(login);
   return;
 }

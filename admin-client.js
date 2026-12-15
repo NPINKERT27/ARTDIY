@@ -5,6 +5,8 @@ const galleryAdmin = {
   sessionKey: 'artdiy-admin-session-v1',
   endpoint: 'https://api.github.com/repos/NPINKERT27/ARTDIY/contents/published-edits.json',
   authenticated: false,
+  checkingSession: false,
+  sessionUnavailable: false,
   state: { edits: {}, cards: [], sha: null },
 
   request(url, token, options = {}) {
@@ -35,9 +37,12 @@ const galleryAdmin = {
 
   async signIn(token) {
     const response = await this.request('https://api.github.com/user', token);
-    if (!response.ok || (await response.json()).id !== 365576771) {
-      throw new Error('המפתח אינו תקף לחשבון מנהלת ARTDIY.');
+    if (response.status === 401 || (response.ok && (await response.json()).id !== 365576771)) {
+      const error = new Error('המפתח אינו תקף לחשבון מנהלת ARTDIY.');
+      error.invalidSession = true;
+      throw error;
     }
+    if (!response.ok) throw new Error('לא ניתן לבדוק את החיבור ל־GitHub כרגע. נסי שוב.');
     this.state = await this.readFromGitHub(token);
     sessionStorage.setItem(this.sessionKey, token);
     this.token = token;
@@ -45,14 +50,19 @@ const galleryAdmin = {
   },
 
   async connect() {
-    try {
-      const token = sessionStorage.getItem(this.sessionKey);
-      if (token) {
+    let token;
+    try { token = sessionStorage.getItem(this.sessionKey); } catch {}
+    if (token) {
+      this.checkingSession = true;
+      try {
         await this.signIn(token);
         return;
+      } catch (error) {
+        if (error.invalidSession) this.signOut();
+        else this.sessionUnavailable = true;
+      } finally {
+        this.checkingSession = false;
       }
-    } catch {
-      this.signOut();
     }
     try {
       const response = await fetch('./published-edits.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
