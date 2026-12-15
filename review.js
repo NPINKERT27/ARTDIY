@@ -1,8 +1,15 @@
 'use strict';
 (async () => {
-await galleryAdmin.connect();
+const editorQuery = new URLSearchParams(location.search);
+const addingCard = editorQuery.get('new') === '1';
+const status = document.getElementById('status');
+if (addingCard) {
+  document.title = 'רעיון חדש · ARTDIY';
+  document.getElementById('review-title').textContent = 'רעיון חדש';
+}
+status.textContent = 'בודקים את החיבור למצב מנהלת…';
+await galleryAdmin.connect({ loadContent: !addingCard });
 if (!galleryAdmin.authenticated) {
-  const status = document.getElementById('status');
   status.textContent = galleryAdmin.sessionUnavailable
     ? 'לא הצלחנו לבדוק את החיבור ל־GitHub כרגע. '
     : 'נדרשת כניסת מנהלת לעריכת הגלריה. ';
@@ -19,12 +26,10 @@ const form = byId('form');
 const titleInput = byId('title');
 const fileInput = byId('file');
 const preview = byId('preview');
-const status = byId('status');
+status.textContent = '';
 const allCards = [...reviewStorage.readAdded(), ...archiveData.cards, ...ceramicsData.cards, ...recipesData.cards].filter(card => !card.unavailable);
 const cardKey = card => reviewStorage.cardKey(card);
-const editorQuery = new URLSearchParams(location.search);
 const requestedKey = editorQuery.get('card');
-const addingCard = editorQuery.get('new') === '1';
 const category = byId('category');
 const ideaLink = byId('idea-link');
 const singleCard = allCards.find(card => cardKey(card) === requestedKey);
@@ -207,14 +212,17 @@ async function saveNewCard(title, image) {
     return;
   }
   try {
-    current = await publish(() => reviewStorage.add({
-      title,
-      ceramic: tab === 'ceramics',
-      recipe: tab === 'recipes',
-      urls: link ? [link] : [],
-      date: new Date().toLocaleDateString('he-IL'),
-      ...(image ? { preview: image } : {})
-    }));
+    current = await publish(async () => {
+      galleryAdmin.state = await galleryAdmin.readFromGitHub(galleryAdmin.token);
+      return reviewStorage.add({
+        title,
+        ceramic: tab === 'ceramics',
+        recipe: tab === 'recipes',
+        urls: link ? [link] : [],
+        date: new Date().toLocaleDateString('he-IL'),
+        ...(image ? { preview: image } : {})
+      });
+    });
   } catch (error) {
     status.textContent = error.message;
     return;
@@ -287,9 +295,6 @@ byId('hide-card').onclick = () => {
 
 if (addingCard) {
   current = { title: '', urls: [] };
-  document.title = 'רעיון חדש · ARTDIY';
-  byId('review-title').textContent = 'רעיון חדש';
-  byId('review-hint').textContent = 'רעיונות חדשים נשמרים בדפדפן הזה.';
   byId('new-card-fields').hidden = false;
   byId('editor').hidden = false;
   byId('flags').hidden = true;

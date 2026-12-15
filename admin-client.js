@@ -35,7 +35,7 @@ const galleryAdmin = {
     return { ...JSON.parse(new TextDecoder().decode(bytes)), sha: file.sha };
   },
 
-  async signIn(token) {
+  async signIn(token, { loadContent = true } = {}) {
     const response = await this.request('https://api.github.com/user', token);
     if (response.status === 401 || (response.ok && (await response.json()).id !== 365576771)) {
       const error = new Error('המפתח אינו תקף לחשבון מנהלת ARTDIY.');
@@ -43,19 +43,19 @@ const galleryAdmin = {
       throw error;
     }
     if (!response.ok) throw new Error('לא ניתן לבדוק את החיבור ל־GitHub כרגע. נסי שוב.');
-    this.state = await this.readFromGitHub(token);
+    if (loadContent) this.state = await this.readFromGitHub(token);
     sessionStorage.setItem(this.sessionKey, token);
     this.token = token;
     this.authenticated = true;
   },
 
-  async connect() {
+  async connect({ loadContent = true } = {}) {
     let token;
     try { token = sessionStorage.getItem(this.sessionKey); } catch {}
     if (token) {
       this.checkingSession = true;
       try {
-        await this.signIn(token);
+        await this.signIn(token, { loadContent });
         return;
       } catch (error) {
         if (error.invalidSession) this.signOut();
@@ -64,6 +64,7 @@ const galleryAdmin = {
         this.checkingSession = false;
       }
     }
+    if (!loadContent) return;
     try {
       const response = await fetch('./published-edits.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
       if (response.ok) this.state = await response.json();

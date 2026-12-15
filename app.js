@@ -13,10 +13,9 @@ logout.addEventListener('click', () => {
 const newIdea = document.querySelector('.new-idea');
 
 function updateGalleryState() {
-  canEdit = galleryAdmin.authenticated;
-  login.hidden = canEdit || galleryAdmin.checkingSession;
-  login.textContent = galleryAdmin.sessionUnavailable ? 'חיבור מחדש לניהול' : 'כניסת מנהלת';
-  login.href = galleryAdmin.sessionUnavailable ? location.href : galleryAdmin.loginPage;
+  canEdit = galleryAdmin.authenticated || galleryAdmin.checkingSession || galleryAdmin.sessionUnavailable;
+  login.hidden = canEdit;
+  login.href = galleryAdmin.loginPage;
   logout.hidden = !canEdit;
   newIdea.hidden = !canEdit;
   const previousEdits = galleryEdits;
