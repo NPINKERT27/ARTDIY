@@ -9,13 +9,13 @@ const galleryAdmin = {
   sessionUnavailable: false,
   state: { edits: {}, cards: [], sha: null },
 
-  request(url, token, options = {}) {
+  request(url, token, { accept = 'application/vnd.github+json', timeout = 15000, ...options } = {}) {
     return fetch(url, {
       ...options,
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeout),
       headers: {
-        Accept: 'application/vnd.github+json',
+        Accept: accept,
         Authorization: 'Bearer ' + token
       }
     });
@@ -27,15 +27,18 @@ const galleryAdmin = {
     const file = await response.json();
     let content = file.content;
     if (file.encoding !== 'base64') {
-      const blob = await this.request('https://api.github.com/repos/NPINKERT27/ARTDIY/git/blobs/' + file.sha, token);
+      const blob = await this.request('https://api.github.com/repos/NPINKERT27/ARTDIY/git/blobs/' + file.sha, token, {
+        accept: 'application/vnd.github.raw+json',
+        timeout: 45000
+      });
       if (!blob.ok) throw new Error('לא ניתן לטעון את העדכונים.');
-      content = (await blob.json()).content;
+      return { ...await blob.json(), sha: file.sha };
     }
     const bytes = Uint8Array.from(atob(content), char => char.charCodeAt(0));
     return { ...JSON.parse(new TextDecoder().decode(bytes)), sha: file.sha };
   },
 
-  async signIn(token, { loadContent = true } = {}) {
+  async signIn(token) {
     const response = await this.request('https://api.github.com/user', token);
     if (response.status === 401 || (response.ok && (await response.json()).id !== 365576771)) {
       const error = new Error('המפתח אינו תקף לחשבון מנהלת ARTDIY.');
@@ -43,7 +46,6 @@ const galleryAdmin = {
       throw error;
     }
     if (!response.ok) throw new Error('לא ניתן לבדוק את החיבור ל־GitHub כרגע. נסי שוב.');
-    if (loadContent) this.state = await this.readFromGitHub(token);
     sessionStorage.setItem(this.sessionKey, token);
     this.token = token;
     this.authenticated = true;
@@ -55,7 +57,8 @@ const galleryAdmin = {
     if (token) {
       this.checkingSession = true;
       try {
-        await this.signIn(token, { loadContent });
+        await this.signIn(token);
+        if (loadContent) this.state = await this.readFromGitHub(token);
         return;
       } catch (error) {
         if (error.invalidSession) this.signOut();
@@ -88,6 +91,7 @@ const galleryAdmin = {
     }
     const response = await this.request(this.endpoint, this.token, {
       method: 'PUT',
+      timeout: 45000,
       body: JSON.stringify({
         message: 'Update gallery cards',
         content: btoa(binary),

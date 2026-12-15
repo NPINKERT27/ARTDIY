@@ -9,7 +9,7 @@ if (addingCard) {
 }
 status.textContent = 'בודקים את החיבור למצב מנהלת…';
 await galleryAdmin.connect({ loadContent: !addingCard });
-if (!galleryAdmin.authenticated) {
+if (!galleryAdmin.authenticated || galleryAdmin.sessionUnavailable) {
   status.textContent = galleryAdmin.sessionUnavailable
     ? 'לא הצלחנו לבדוק את החיבור ל־GitHub כרגע. '
     : 'נדרשת כניסת מנהלת לעריכת הגלריה. ';

@@ -13,7 +13,9 @@ loginForm.addEventListener('submit', async event => {
     tokenInput.value = '';
     offerLocalImport();
   } catch (error) {
-    loginStatus.textContent = error.message;
+    loginStatus.textContent = error.name === 'TimeoutError'
+      ? 'GitHub לא הגיב בזמן. לחצי שוב על כניסה עם אותו מפתח.'
+      : error.message;
     button.disabled = false;
   }
 });
@@ -25,12 +27,7 @@ function offerLocalImport() {
     edits = JSON.parse(localStorage.getItem('artdiy-card-review-v1')) || {};
     cards = JSON.parse(localStorage.getItem('artdiy-added-cards-v1')) || [];
   } catch {}
-  const published = galleryAdmin.state;
-  const pendingEdits = Object.fromEntries(Object.entries(edits).filter(([key, value]) =>
-    JSON.stringify(value) !== JSON.stringify(published.edits[key])));
-  const publishedIds = new Set(published.cards.map(card => card.i));
-  const pendingCards = cards.filter(card => !publishedIds.has(card.i));
-  if (!pendingCards.length && !Object.keys(pendingEdits).length) {
+  if (!cards.length && !Object.keys(edits).length) {
     location.replace('./');
     return;
   }
@@ -42,6 +39,12 @@ function offerLocalImport() {
   publishButton.onclick = async () => {
     publishButton.disabled = true;
     try {
+      const published = await galleryAdmin.readFromGitHub(galleryAdmin.token);
+      galleryAdmin.state = published;
+      const pendingEdits = Object.fromEntries(Object.entries(edits).filter(([key, value]) =>
+        JSON.stringify(value) !== JSON.stringify(published.edits[key])));
+      const publishedIds = new Set(published.cards.map(card => card.i));
+      const pendingCards = cards.filter(card => !publishedIds.has(card.i));
       await galleryAdmin.save({ ...published.edits, ...pendingEdits }, [...pendingCards, ...published.cards]);
       localStorage.removeItem('artdiy-card-review-v1');
       localStorage.removeItem('artdiy-added-cards-v1');
