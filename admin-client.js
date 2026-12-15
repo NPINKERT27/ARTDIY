@@ -11,6 +11,7 @@ const galleryAdmin = {
     return fetch(url, {
       ...options,
       cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: 'Bearer ' + token
@@ -54,7 +55,7 @@ const galleryAdmin = {
       this.signOut();
     }
     try {
-      const response = await fetch('./published-edits.json', { cache: 'no-store' });
+      const response = await fetch('./published-edits.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
       if (response.ok) this.state = await response.json();
     } catch {
       // The original gallery can still be browsed if updates are unavailable.

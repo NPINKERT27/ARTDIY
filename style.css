@@ -56,8 +56,9 @@ html::-webkit-scrollbar-thumb:hover{background:#3c4830}
 }
 
 #admin-logout {
+  align-self: flex-end;
   border: 0;
-  padding: 0 8px;
+  padding: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;

@@ -1,27 +1,39 @@
 'use strict';
 (async () => {
-await galleryAdmin.connect();
-const canEdit = galleryAdmin.authenticated;
+const updates = galleryAdmin.connect();
+await Promise.race([updates, new Promise(resolve => setTimeout(resolve, 350))]);
+let canEdit;
+let galleryEdits, addedCards, galleryCards, ceramicsCards, recipeCards;
 const login = document.querySelector('#admin-login');
 login.href = galleryAdmin.loginPage;
-login.hidden = canEdit;
 const logout = document.querySelector('#admin-logout');
-logout.hidden = !canEdit;
 logout.addEventListener('click', () => {
   galleryAdmin.signOut();
   location.reload();
 });
-const galleryEdits = reviewStorage.read();
-const addedCards = reviewStorage.readAdded();
-const galleryCards = [...addedCards.filter(card => !card.ceramic && !card.recipe), ...archiveData.cards].filter(card => !card.unavailable)
-  .map(card => reviewStorage.apply(card, galleryEdits)).filter(card => !card.unavailable);
-const ceramicsCards = [...addedCards.filter(card => card.ceramic), ...ceramicsData.cards]
-  .map(card => reviewStorage.apply(card, galleryEdits))
-  .filter(card => !card.unavailable);
-const recipeCards = [...addedCards.filter(card => card.recipe), ...recipesData.cards]
-  .map(card => reviewStorage.apply(card, galleryEdits)).filter(card => !card.unavailable);
 const newIdea = document.querySelector('.new-idea');
-newIdea.hidden = !canEdit;
+
+function updateGalleryState() {
+  canEdit = galleryAdmin.authenticated;
+  login.hidden = canEdit;
+  logout.hidden = !canEdit;
+  newIdea.hidden = !canEdit;
+  const previousEdits = galleryEdits;
+  const previousCards = addedCards;
+  galleryEdits = reviewStorage.read();
+  addedCards = reviewStorage.readAdded();
+  if (previousEdits === galleryEdits && previousCards === addedCards) return false;
+
+  const visibleCards = cards => cards.filter(card => !card.unavailable)
+    .map(card => reviewStorage.apply(card, galleryEdits))
+    .filter(card => !card.unavailable);
+  galleryCards = visibleCards([...addedCards.filter(card => !card.ceramic && !card.recipe), ...archiveData.cards]);
+  ceramicsCards = visibleCards([...addedCards.filter(card => card.ceramic), ...ceramicsData.cards]);
+  recipeCards = visibleCards([...addedCards.filter(card => card.recipe), ...recipesData.cards]);
+  return true;
+}
+
+updateGalleryState();
 const tabs = Array.from(document.querySelectorAll('.gallery-tabs [role="tab"]'));
 const panel = document.querySelector('#gallery-panel');
 let selectedTab = document.querySelector('#with-link');
@@ -163,7 +175,9 @@ function render() {
   const matches = query ? currentCards.filter(card =>
     [card.title, card.date, card.note, card.filename, ...card.urls].join(' ').toLocaleLowerCase().includes(query)
   ) : currentCards;
+  const focusedCard = results.contains(document.activeElement) ? document.activeElement.id : '';
   results.replaceChildren(...matches.map(cardNode));
+  if (focusedCard) document.getElementById(focusedCard)?.focus({preventScroll: true});
   if (!matches.length) results.append(element('p', 'empty', isRecipes && !query ? 'עדיין אין מתכונים.' : 'לא נמצאו כרטיסים.'));
   count.textContent = matches.length + ' כרטיסים';
 }
@@ -254,7 +268,8 @@ if (requestedTab && requestedTab !== selectedTab) {
   render();
 }
 
-if (savedPosition) {
+function restorePosition() {
+  if (!savedPosition) return;
   requestAnimationFrame(() => {
     const anchor = savedPosition.anchors.find(item => document.getElementById(item.id));
     const scrollTop = anchor
@@ -266,4 +281,10 @@ if (savedPosition) {
   });
 }
 
+restorePosition();
+updates.then(() => {
+  if (!updateGalleryState()) return;
+  render();
+  restorePosition();
+});
 })();
