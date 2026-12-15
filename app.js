@@ -1,5 +1,16 @@
 'use strict';
-
+(async () => {
+await galleryAdmin.connect();
+const canEdit = galleryAdmin.authenticated;
+const login = document.querySelector('#admin-login');
+login.href = galleryAdmin.loginPage;
+login.hidden = canEdit;
+const logout = document.querySelector('#admin-logout');
+logout.hidden = !canEdit;
+logout.addEventListener('click', () => {
+  galleryAdmin.signOut();
+  location.reload();
+});
 const galleryEdits = reviewStorage.read();
 const addedCards = reviewStorage.readAdded();
 const galleryCards = [...addedCards.filter(card => !card.ceramic && !card.recipe), ...archiveData.cards].filter(card => !card.unavailable)
@@ -10,6 +21,7 @@ const ceramicsCards = [...addedCards.filter(card => card.ceramic), ...ceramicsDa
 const recipeCards = [...addedCards.filter(card => card.recipe), ...recipesData.cards]
   .map(card => reviewStorage.apply(card, galleryEdits)).filter(card => !card.unavailable);
 const newIdea = document.querySelector('.new-idea');
+newIdea.hidden = !canEdit;
 const tabs = Array.from(document.querySelectorAll('.gallery-tabs [role="tab"]'));
 const panel = document.querySelector('#gallery-panel');
 let selectedTab = document.querySelector('#with-link');
@@ -89,6 +101,7 @@ function openCard(card, button) {
   const title = element('h2','',card.title);
   title.id = 'detail-title';
   detail.replaceChildren(title);
+  if (canEdit) {
   const edit = element('a', 'edit-card-link', 'עריכת כותרת, תמונה או הסרה');
   const cardKey = reviewStorage.cardKey(card);
   const position = {
@@ -107,6 +120,7 @@ function openCard(card, button) {
   });
   edit.href = 'review.html?' + editQuery;
   detail.append(edit);
+  }
   if (card.date) detail.append(element('p', 'date', card.date));
   const image = creationImage(card, 'detail-image');
   if (image) {
@@ -251,3 +265,5 @@ if (savedPosition) {
     history.scrollRestoration = 'auto';
   });
 }
+
+})();

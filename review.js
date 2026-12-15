@@ -1,4 +1,16 @@
 'use strict';
+(async () => {
+await galleryAdmin.connect();
+if (!galleryAdmin.authenticated) {
+  const status = document.getElementById('status');
+  status.textContent = 'נדרשת כניסת מנהלת לעריכת הגלריה. ';
+  const login = document.createElement('a');
+  login.href = galleryAdmin.loginPage;
+  login.textContent = 'כניסת מנהלת';
+  status.append(login);
+  return;
+}
+
 
 const byId = id => document.getElementById(id);
 const form = byId('form');
@@ -127,6 +139,15 @@ fileInput.onchange = async () => {
   }
 };
 
+async function publish(change) {
+  const button = byId('save-card');
+  if (button.disabled) throw new Error('מתבצעת שמירה.');
+  button.disabled = true;
+  status.textContent = 'שומרים בגלריה…';
+  try { return await change(); }
+  finally { button.disabled = false; }
+}
+
 form.noValidate = true;
 form.onsubmit = event => {
   event.preventDefault();
@@ -143,7 +164,7 @@ form.onsubmit = event => {
   saveCard();
 };
 
-function saveCard() {
+async function saveCard() {
   if (uploadFailed) {
     status.textContent = 'התמונה שבחרת לא נפתחה. בחרי קובץ תמונה אחר מהמכשיר.';
     return;
@@ -165,16 +186,16 @@ function saveCard() {
   const updated = { ...edits };
   if (Object.keys(edit).length) updated[cardKey(current)] = edit;
   else delete updated[cardKey(current)];
-  try { reviewStorage.write(updated); }
-  catch {
-    status.textContent = 'לא ניתן לשמור בדפדפן. נסו תמונה קטנה יותר.';
+  try { await publish(() => reviewStorage.write(updated)); }
+  catch (error) {
+    status.textContent = error.message;
     return;
   }
   edits = updated;
   returnToGallery('saved');
 }
 
-function saveNewCard(title, image) {
+async function saveNewCard(title, image) {
   const tab = category.value;
   const rawLink = tab === 'without-link' ? '' : ideaLink.value.trim();
   const link = webUrl(rawLink);
@@ -184,29 +205,29 @@ function saveNewCard(title, image) {
     return;
   }
   try {
-    current = reviewStorage.add({
+    current = await publish(() => reviewStorage.add({
       title,
       ceramic: tab === 'ceramics',
       recipe: tab === 'recipes',
       urls: link ? [link] : [],
       date: new Date().toLocaleDateString('he-IL'),
       ...(image ? { preview: image } : {})
-    });
-  } catch {
-    status.textContent = 'לא ניתן לשמור בדפדפן. אם בחרת תמונה, נסי תמונה קטנה יותר.';
+    }));
+  } catch (error) {
+    status.textContent = error.message;
     return;
   }
   returnToGallery('added');
 }
 
-byId('revert').onclick = () => {
+byId('revert').onclick = async () => {
   const id = current.i;
   const key = cardKey(current);
   const updated = { ...edits };
   delete updated[key];
-  try { reviewStorage.write(updated); }
-  catch {
-    status.textContent = 'לא ניתן לעדכן את האחסון בדפדפן.';
+  try { await publish(() => reviewStorage.write(updated)); }
+  catch (error) {
+    status.textContent = error.message;
     return;
   }
   edits = updated;
@@ -214,7 +235,7 @@ byId('revert').onclick = () => {
   selectCard(current);
 };
 
-function saveVisibility() {
+async function saveVisibility() {
   const key = cardKey(current);
   const edit = { ...edits[key] };
   const wasHidden = !!edit.hidden;
@@ -223,9 +244,9 @@ function saveVisibility() {
   const updated = { ...edits };
   if (Object.keys(edit).length) updated[key] = edit;
   else delete updated[key];
-  try { reviewStorage.write(updated); }
-  catch {
-    status.textContent = 'לא ניתן לשמור את השינוי בדפדפן.';
+  try { await publish(() => reviewStorage.write(updated)); }
+  catch (error) {
+    status.textContent = error.message;
     return;
   }
   edits = updated;
@@ -294,3 +315,5 @@ if (requestedKey && editorQuery.has('return-to-gallery')) {
     returnToGallery();
   });
 }
+
+})();

@@ -1,0 +1,92 @@
+'use strict';
+
+const galleryAdmin = {
+  loginPage: './admin.html',
+  sessionKey: 'artdiy-admin-session-v1',
+  endpoint: 'https://api.github.com/repos/NPINKERT27/ARTDIY/contents/published-edits.json',
+  authenticated: false,
+  state: { edits: {}, cards: [], sha: null },
+
+  request(url, token, options = {}) {
+    return fetch(url, {
+      ...options,
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: 'Bearer ' + token
+      }
+    });
+  },
+
+  async readFromGitHub(token) {
+    const response = await this.request(this.endpoint + '?ref=main', token);
+    if (!response.ok) throw new Error('לא ניתן לקרוא את ARTDIY. בדקי את הרשאות המפתח.');
+    const file = await response.json();
+    let content = file.content;
+    if (file.encoding !== 'base64') {
+      const blob = await this.request('https://api.github.com/repos/NPINKERT27/ARTDIY/git/blobs/' + file.sha, token);
+      if (!blob.ok) throw new Error('לא ניתן לטעון את העדכונים.');
+      content = (await blob.json()).content;
+    }
+    const bytes = Uint8Array.from(atob(content), char => char.charCodeAt(0));
+    return { ...JSON.parse(new TextDecoder().decode(bytes)), sha: file.sha };
+  },
+
+  async signIn(token) {
+    const response = await this.request('https://api.github.com/user', token);
+    if (!response.ok || (await response.json()).id !== 365576771) {
+      throw new Error('המפתח אינו תקף לחשבון מנהלת ARTDIY.');
+    }
+    this.state = await this.readFromGitHub(token);
+    sessionStorage.setItem(this.sessionKey, token);
+    this.token = token;
+    this.authenticated = true;
+  },
+
+  async connect() {
+    try {
+      const token = sessionStorage.getItem(this.sessionKey);
+      if (token) {
+        await this.signIn(token);
+        return;
+      }
+    } catch {
+      this.signOut();
+    }
+    try {
+      const response = await fetch('./published-edits.json', { cache: 'no-store' });
+      if (response.ok) this.state = await response.json();
+    } catch {
+      // The original gallery can still be browsed if updates are unavailable.
+    }
+  },
+
+  signOut() {
+    try { sessionStorage.removeItem(this.sessionKey); } catch {}
+    this.token = null;
+    this.authenticated = false;
+  },
+
+  async save(edits, cards) {
+    if (!this.authenticated) throw new Error('נדרשת כניסת מנהלת.');
+    const bytes = new TextEncoder().encode(JSON.stringify({ edits, cards }) + '\n');
+    let binary = '';
+    for (let offset = 0; offset < bytes.length; offset += 16384) {
+      binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
+    }
+    const response = await this.request(this.endpoint, this.token, {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'Update gallery cards',
+        content: btoa(binary),
+        branch: 'main',
+        sha: this.state.sha
+      })
+    });
+    if (response.status === 409 || response.status === 422) {
+      throw new Error('הגלריה השתנתה בינתיים. פתחי מחדש את הכרטיס לפני שמירה נוספת.');
+    }
+    if (!response.ok) throw new Error('השמירה נכשלה. בדקי שלמפתח יש הרשאת Contents: Read and write למאגר ARTDIY.');
+    this.state = { edits, cards, sha: (await response.json()).content.sha };
+  }
+};

@@ -1,25 +1,15 @@
 'use strict';
 const reviewStorage = {
-  key: 'artdiy-card-review-v1',
-  additionsKey: 'artdiy-added-cards-v1',
-  readAdded() {
-    try {
-      const cards = JSON.parse(localStorage.getItem(this.additionsKey));
-      return Array.isArray(cards) ? cards : [];
-    } catch { return []; }
-  },
-  add(card) {
+  readAdded() { return galleryAdmin.state.cards; },
+  async add(card) {
     const cards = this.readAdded();
     const i = Math.max(Date.now(), ...cards.map(entry => entry.i + 1));
     const saved = { ...card, i };
-    localStorage.setItem(this.additionsKey, JSON.stringify([saved, ...cards]));
+    await galleryAdmin.save(this.read(), [saved, ...cards]);
     return saved;
   },
-  read() {
-    try { return JSON.parse(localStorage.getItem(this.key)) || {}; }
-    catch { return {}; }
-  },
-  write(edits) { localStorage.setItem(this.key, JSON.stringify(edits)); },
+  read() { return galleryAdmin.state.edits; },
+  async write(edits) { await galleryAdmin.save(edits, this.readAdded()); },
   cardKey(card) {
     if (card.editKey) return card.editKey;
     if (card.recipe) return 'recipes:' + card.i;

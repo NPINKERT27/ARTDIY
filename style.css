@@ -45,3 +45,5 @@ html::-webkit-scrollbar-thumb:hover{background:#3c4830}
 }
 .new-idea span { font-size: 1.45rem; color: #8a3155; line-height: 1; }
 .new-idea:hover { background: #f1d3df; }
+
+.masthead [hidden] { display: none; }

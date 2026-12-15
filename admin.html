@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>כניסת מנהלת · ARTDIY</title>
+<link rel="stylesheet" href="style.css?v=admin">
+<link rel="stylesheet" href="review.css">
+<script defer src="admin-client.js?v=github-admin"></script>
+<script defer src="admin-login.js"></script>
+</head>
+<body>
+<main class="shell review">
+<h1>כניסת מנהלת</h1>
+<form id="admin-form">
+<label for="admin-token">מפתח הגישה מ־GitHub</label>
+<input type="password" id="admin-token" dir="ltr" required autocomplete="off" spellcheck="false">
+<button type="submit">כניסה</button>
+<p id="admin-status" role="status"></p>
+</form>
+<section id="admin-import" hidden>
+<p>נמצאו רעיונות או תיקונים שנשמרו בדפדפן הזה. אפשר לפרסם אותם בגלריה כדי שיופיעו גם אצל המבקרים.</p>
+<button id="publish-local" type="button">פרסום השינויים מהדפדפן</button>
+<button id="skip-local" type="button">כניסה בלי לפרסם אותם</button>
+<p id="import-status" role="status"></p>
+</section>
+<p><a href="./">חזרה לגלריה</a></p>
+</main>
+</body>
+</html>
